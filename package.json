@@ -1,0 +1,33 @@
+{
+  "name": "mongo-project-expedition-60",
+  "version": "1.0.0",
+  "description": "ISTE 610 Mongo Project Expedition 60",
+  "main": "index.js",
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RIT-iSchool/mongo-project-expedition-60.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/RIT-iSchool/mongo-project-expedition-60/issues"
+  },
+  "homepage": "https://github.com/RIT-iSchool/mongo-project-expedition-60#readme",
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "dotenv": "^17.2.3",
+    "ejs": "^3.1.10",
+    "express": "^5.1.0",
+    "express-session": "^1.18.2",
+    "mongodb": "^6.20.0",
+    "morgan": "^1.10.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.10"
+  }
+}

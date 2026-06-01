@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title><%= gameName %> • Details & Reviews</title>
+  <link rel="stylesheet" href="/static/css/style.css"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+</head>
+<body class="dark-theme">
+  <nav class="navbar">
+    <div class="brand">
+      <a href="/games" style="text-decoration:none;color:inherit">Steam Explorer</a>
+    </div>
+    <div class="nav-right">
+      <a href="/games">Games</a>
+    </div>
+  </nav>
+
+  <!-- HERO HEADER -->
+  <header class="container">
+    <div class="hero" style="background-image: url('<%= gameHeader.bannerUrl %>');">
+      <div class="hero-overlay"></div>
+      <div class="hero-content">
+        <h1 class="hero-title"><%= gameHeader.name %></h1>
+        <p class="hero-sub"><%= gameHeader.developer %> • <%= gameHeader.publisherName %></p>
+
+        <div class="stat-chips">
+          <span class="chip">Price: <strong><%= gameHeader.priceText %></strong></span>
+          <span class="chip">Rating: <strong><%= gameHeader.ratingText %></strong></span>
+          <span class="chip">Release: <strong><%= gameHeader.releaseText %></strong></span>
+          <span class="chip">Follows: <strong><%= gameHeader.followsText %></strong></span>
+          <span class="chip">Peak: <strong><%= gameHeader.peakText %></strong></span>
+          <% if (gameHeader.publisherCity || gameHeader.publisherCountry) { %>
+            <span class="chip">Publisher Location: <%= [gameHeader.publisherCity, gameHeader.publisherCountry].filter(Boolean).join(', ') %></span>
+          <% } %>
+        </div>
+
+        <div class="hero-cta">
+          <a href="#comments" class="btn-ghost">Jump to comments</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- FILTERS -->
+  <section class="searchbar">
+    <form method="get" action="/reviews/<%= appid %>" class="row search-row" id="searchForm">
+      <input type="text" name="q" value="<%= q %>" placeholder="Search reviews, names..." />
+
+      <select name="sort" title="Sort">
+        <option value="newest"        <%= sort==='newest'?'selected':'' %>>Newest</option>
+        <option value="oldest"        <%= sort==='oldest'?'selected':'' %>>Oldest</option>
+        <option value="playtime_desc" <%= sort==='playtime_desc'?'selected':'' %>>Most Playtime</option>
+        <option value="playtime_asc"  <%= sort==='playtime_asc'?'selected':'' %>>Least Playtime</option>
+        <option value="name"          <%= sort==='name'?'selected':'' %>>Reviewer Name</option>
+      </select>
+
+      <!-- GEO DROPDOWN -->
+      <div class="geo-dropdown">
+        <button type="button" class="geo-btn" id="geoBtn">Geo ▾</button>
+
+        <div class="geo-panel" id="geoPanel" aria-hidden="true">
+          <div class="geo-row">
+            <label class="geo-mode">
+              <input type="radio" name="geoMode" value="none" <%= (!geoMode || geoMode==='none') ? 'checked' : '' %> />
+              Any location
+            </label>
+          </div>
+          <div class="geo-row">
+            <label class="geo-mode">
+              <input type="radio" name="geoMode" value="within" <%= geoMode==='within' ? 'checked' : '' %> />
+              Within radius
+            </label>
+          </div>
+          <div class="geo-row">
+            <label class="geo-mode">
+              <input type="radio" name="geoMode" value="near" <%= geoMode==='near' ? 'checked' : '' %> />
+              Nearest first
+            </label>
+          </div>
+
+          <div class="geo-map-container">
+            <div id="geoMap" class="geo-map"></div>
+            <p class="map-hint">Click on the map to select a location</p>
+          </div>
+
+          <div class="geo-fields">
+            <input type="number" step="any" name="lat" id="latInput" value="<%= (lat ?? '') %>" placeholder="Lat" readonly>
+            <input type="number" step="any" name="lng" id="lngInput" value="<%= (lng ?? '') %>" placeholder="Lng" readonly>
+            <input type="number" step="any" name="radiusKm" id="radiusInput" value="<%= (radiusKm ?? '') %>" placeholder="Radius (km)" min="1">
+          </div>
+
+          <div class="geo-actions">
+            <button type="button" class="btn-clear" id="clearMapBtn">Clear</button>
+            <button type="submit" class="btn-apply">Apply</button>
+          </div>
+        </div>
+      </div>
+
+      <button type="submit">Search</button>
+    </form>
+  </section>
+
+  <!-- REVIEWS LIST -->
+  <section id="reviews" class="results container">
+    <p>Results found: <%= total %></p>
+
+    <% if (items && items.length > 0) { %>
+      <div class="grid">
+        <% items.forEach((r) => { %>
+          <article class="card">
+            <h3 class="title"><%= r.personaname || r.realname || r.steamid %></h3>
+
+            <div class="facts vertical-facts">
+              <p><strong>Date:</strong> <%= r.display.date %></p>
+              <p><strong>Playtime:</strong> <%= r.display.hours != null ? r.display.hours.toFixed(1) : '—' %> h</p>
+              <% if (r.display.distanceKm != null) { %>
+                <p><strong>Distance:</strong> <%= r.display.distanceKm.toFixed(1) %> km</p>
+              <% } %>
+              <p><strong>Location:</strong>
+                <%= [r.loccountrycode, r.locstatecode].filter(Boolean).join('-') || '—' %>
+              </p>
+            </div>
+
+            <details class="review-details">
+              <summary>Read review</summary>
+              <p><%= r.review %></p>
+            </details>
+          </article>
+        <% }) %>
+      </div>
+
+      <div class="pagination">
+        <% for (let i = 1; i <= pages; i++) { %>
+          <% if (i === page) { %>
+            <span class="current"><%= i %></span>
+          <% } else { %>
+            <a href="?q=<%= encodeURIComponent(q || '') %>&page=<%= i %>&sort=<%= sort %>&geoMode=<%= geoMode %>&lat=<%= lat %>&lng=<%= lng %>&radiusKm=<%= radiusKm %>"><%= i %></a>
+          <% } %>
+        <% } %>
+      </div>
+    <% } else { %>
+      <p>No reviews yet — try adjusting your filters.</p>
+    <% } %>
+  </section>
+
+<!-- COMMENTS SECTION -->
+<section id="comments" class="container" style="margin-top:2rem;">
+  <h2>Comments</h2>
+
+  <% if (user) { %>
+    <form method="post" action="/comments/<%= appid %>" class="comment-form">
+      <input type="hidden" name="returnTo" value="<%= currentUrl %>">
+      <div class="comment-user">
+        Signed in as <strong><%= user.name %></strong>
+        <button type="submit"
+                formaction="/auth/logout"
+                formmethod="post"
+                formnovalidate
+                class="btn-link">Log out</button>
+      </div>
+      <textarea name="body" rows="4" required maxlength="2000" placeholder="Share your thoughts..."></textarea>
+      <div class="comment-actions">
+        <button type="submit" class="btn-primary">Post comment</button>
+      </div>
+    </form>
+  <% } else { %>
+    <% if (authError) { %>
+      <p class="auth-error"><%= authError %></p>
+    <% } %>
+    <form method="post" action="/auth/login" class="login-inline">
+      <input type="hidden" name="returnTo" value="<%= currentUrl %>">
+      <div class="row" style="display:flex;gap:.5rem;flex-wrap:wrap;">
+        <input type="text" name="username" required maxlength="40" placeholder="Username" />
+        <input type="password" name="password" required minlength="8" placeholder="Password (min 8 chars)" />
+      </div>
+      <div class="comment-actions" style="margin-top:.5rem;display:flex;gap:.5rem;">
+        <button type="submit" class="btn-primary" formaction="/auth/login">Sign in</button>
+        <button type="submit" class="btn-secondary" formaction="/auth/register">Create account</button>
+      </div>
+    </form>
+  <% } %>
+
+  <div class="comment-list">
+    <% if (comments && comments.length) { %>
+      <% comments.forEach(c => { %>
+        <article class="comment">
+          <header class="comment-head">
+            <strong class="comment-user"><%= c.username %></strong>
+            <span class="comment-time"><%= c.display.when %></span>
+          </header>
+          <p class="comment-body"><%= c.body %></p>
+        </article>
+      <% }) %>
+    <% } else { %>
+      <p class="muted">No comments yet. Be the first to comment.</p>
+    <% } %>
+  </div>
+</section>
+
+  <footer class="footer">
+    ISTE 610 · Mongo Project Expedition 60
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    (function () {
+      const btn = document.getElementById('geoBtn');
+      const panel = document.getElementById('geoPanel');
+      const latInput = document.getElementById('latInput');
+      const lngInput = document.getElementById('lngInput');
+      const radiusInput = document.getElementById('radiusInput');
+      const clearBtn = document.getElementById('clearMapBtn');
+      const withinRadio = document.querySelector('input[name="geoMode"][value="within"]');
+
+      if (!btn || !panel) return;
+
+      let map, marker, circle;
+
+      btn.addEventListener('click', () => {
+        const wasOpen = panel.classList.contains('open');
+        panel.classList.toggle('open');
+        panel.setAttribute('aria-hidden', panel.classList.contains('open') ? 'false' : 'true');
+        if (!wasOpen && !window._leafletMap) {
+          setTimeout(initMap, 80);
+        } else if (!wasOpen && window._leafletMap && typeof window._leafletMap.invalidateSize === 'function') {
+          setTimeout(() => window._leafletMap.invalidateSize(), 80);
+        }
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!panel.classList.contains('open')) return;
+        const inside = panel.contains(e.target) || btn.contains(e.target);
+        if (!inside) panel.classList.remove('open');
+      });
+
+      function initMap() {
+        try {
+          if (typeof L === 'undefined') return;
+
+          const defaultLat = parseFloat(latInput.value) || 39.8283;
+          const defaultLng = parseFloat(lngInput.value) || -98.5795;
+          const defaultRadius = parseFloat(radiusInput.value) || 100;
+
+          map = L.map('geoMap', {
+            center: [defaultLat, defaultLng],
+            zoom: 4,
+            minZoom: 2,
+            maxZoom: 19,
+            scrollWheelZoom: true,
+            zoomControl: true
+          });
+
+          window._leafletMap = map;
+
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors',
+            maxZoom: 19
+          }).addTo(map);
+
+          setTimeout(() => {
+            map.invalidateSize();
+            if (Number.isFinite(defaultLat) && Number.isFinite(defaultLng) && radiusInput.value) {
+              updateMapMarker(defaultLat, defaultLng, defaultRadius);
+            }
+          }, 150);
+
+          map.on('click', (e) => {
+            const lat = e.latlng.lat;
+            const lng = e.latlng.lng;
+            const radius = parseFloat(radiusInput.value) || 100;
+
+            latInput.value = lat.toFixed(6);
+            lngInput.value = lng.toFixed(6);
+            if (!radiusInput.value) radiusInput.value = 100;
+
+            if (withinRadio) withinRadio.checked = true;
+
+            updateMapMarker(lat, lng, radius);
+          });
+
+          radiusInput.addEventListener('input', () => {
+            const radius = parseFloat(radiusInput.value);
+            if (marker && radius > 0 && latInput.value && lngInput.value) {
+              const lat = parseFloat(latInput.value);
+              const lng = parseFloat(lngInput.value);
+              updateMapMarker(lat, lng, radius);
+            }
+          });
+
+          clearBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            latInput.value = '';
+            lngInput.value = '';
+            radiusInput.value = '';
+            if (marker) { map.removeLayer(marker); marker = null; }
+            if (circle) { map.removeLayer(circle); circle = null; }
+          });
+        } catch (err) {
+          console.error('Error initializing Leaflet:', err);
+        }
+      }
+
+      function updateMapMarker(lat, lng, radiusKm) {
+        const m = window._leafletMap || map;
+        if (!m) return;
+
+        if (marker) m.removeLayer(marker);
+        if (circle) m.removeLayer(circle);
+
+        marker = L.marker([lat, lng]).addTo(m);
+        marker.bindPopup(`Location: ${lat.toFixed(4)}, ${lng.toFixed(4)}<br>Radius: ${radiusKm} km`).openPopup();
+
+        if (radiusKm > 0) {
+          circle = L.circle([lat, lng], {
+            radius: radiusKm * 1000,
+            color: '#3b82f6',
+            fillColor: '#3b82f6',
+            fillOpacity: 0.2,
+            weight: 2
+          }).addTo(m);
+        }
+
+        m.setView([lat, lng], Math.max(m.getZoom(), 6));
+      }
+    })();
+  </script>
+</body>
+</html>
